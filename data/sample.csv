@@ -1,0 +1,2 @@
+patient_id,name,age,gender,blood_type,bp_systolic,bp_diastolic,sugar,cholesterol,height,weight
+P001,Sample Patient,35,Female,O+,118,76,95,180,1.65,60
