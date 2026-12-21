@@ -1,0 +1,34 @@
+patient_id,name,age,gender,blood_type,bp,bp_diastolic,sugar,cholesterol,height,weight,note
+T001,ALIA BINTI KAMAL,28,Female,O+,110,70,5.0,4.5,1.50,41.4,VALID: BMI 18.4 -> Underweight
+T002,NORA BINTI HASHIM,30,Female,B+,110,70,5.0,4.5,1.50,41.625,VALID: BMI exactly 18.5 -> Normal
+T003,LIM SU YIN,32,Female,A+,110,70,5.0,4.5,1.50,51.525,VALID: BMI 22.9 -> Normal
+T004,ANITHA A/P RAJAN,34,Female,O+,110,70,5.0,4.5,1.50,51.75,VALID: BMI exactly 23.0 -> Overweight (TC-03)
+T005,TAN HUI LING,36,Female,B+,110,70,5.0,4.5,1.50,61.65,VALID: BMI 27.4 -> Overweight
+T006,FAUZIAH BINTI OMAR,38,Female,A+,110,70,5.0,4.5,1.50,61.875,VALID: BMI exactly 27.5 -> Obese
+T007,AZMAN BIN YUSOF,40,Male,O+,119,78,6.9,5.0,1.70,65.0,VALID: BP 119 and sugar 6.9 -> Low
+T008,CHONG KAH WAI,42,Male,B+,120,78,5.0,5.0,1.70,65.0,VALID: BP exactly 120 -> Moderate
+T009,MURALI A/L SAMY,44,Male,A+,139,88,5.0,5.0,1.70,65.0,VALID: BP 139 -> Moderate
+T010,RAZALI BIN DAUD,46,Male,O+,140,90,5.0,5.0,1.70,65.0,VALID: BP exactly 140 -> High
+T011,NG CHEE HOE,48,Male,O+,110,72,7.0,5.0,1.70,65.0,VALID: sugar exactly 7.0 -> Moderate
+T012,SITI BINTI ARIFFIN,50,Female,B+,110,72,9.9,5.0,1.58,55.0,VALID: sugar 9.9 -> Moderate
+T013,GOPAL A/L NAIDU,52,Male,A+,110,72,10.0,5.0,1.70,65.0,VALID: sugar exactly 10.0 -> High
+T014,BABY NUR AISYAH,0,Female,O+,75,45,4.5,3.0,0.50,3.5,VALID: age exactly 0 (lowest allowed)
+T015,ZAHARAH BINTI LATIF,120,Female,B+,135,80,6.0,5.5,1.45,42.0,VALID: age exactly 120 (highest allowed)
+T016,AHMAD BIN ROSLI,45,Male,O+,118,78,5.4,5.0,1.72,68.0,VALID: proposal Scenario 1 -> BMI 23.0 after rounding (proposal says 22.98 Normal) and Low
+T017,SALMIAH BINTI HUSIN,58,Female,B+,148,92,11.2,6.2,1.60,76.0,VALID: proposal Scenario 2 -> BMI 29.7 Obese and High
+T020,FARID BIN ZAINAL,150,Male,O+,120,80,5.0,5.0,1.70,65.0,INVALID: age 150 (Scenario 3)
+T021,YAP MEI KEI,130,Female,A+,120,80,5.0,5.0,1.55,50.0,INVALID: age 130 (TC-02)
+T022,KUMAR A/L VELU,-5,Male,B+,120,80,5.0,5.0,1.70,65.0,INVALID: age -5 (TC-02)
+T023,HANIM BINTI SAAD,35.5,Female,O+,120,80,5.0,5.0,1.55,50.0,INVALID: age not a whole number
+T024,LEE KOK SENG,40,Male,O+,120,80,5.0,5.0,-1.70,65.0,INVALID: negative height (Scenario 3)
+T025,ROHAYA BINTI MAT,40,Female,A+,120,80,5.0,5.0,0,55.0,INVALID: height 0
+T026,SURIA A/P DEVAN,40,Female,B+,120,80,5.0,5.0,160,55.0,INVALID: height in cm not metres (Warning: Please enter height in metres)
+T027,HAMDAN BIN JUSOH,40,Male,O+,120,80,5.0,5.0,1.70,0,INVALID: weight 0
+T028,TEOH WAI LUN,40,Male,AB+,120,80,5.0,5.0,1.70,seventy,INVALID: weight is text (TC-04)
+T029,MAZLAN BIN SALIM,40,Male,O+,abc,80,5.0,5.0,1.70,65.0,INVALID: BP is text (Scenario 3)
+T030,RANI A/P MUTHU,40,Female,O+,-120,80,5.0,5.0,1.55,50.0,INVALID: negative BP
+T031,,40,Female,B+,120,80,5.0,5.0,1.55,50.0,INVALID: empty name
+T032,   ,40,Male,A+,120,80,5.0,5.0,1.70,65.0,INVALID: name is only spaces
+,AZIZAH BINTI NOH,40,Female,O+,120,80,5.0,5.0,1.55,50.0,INVALID: empty patient ID
+T033,WAN FAIZAL BIN WAN ALI,40,Male,O+,120,80,,5.0,1.70,65.0,INVALID: sugar missing
+T002,DUPLICATE BINTI TEST,40,Female,O+,120,80,5.0,5.0,1.55,50.0,INVALID: duplicate patient ID (T002 already used above)
