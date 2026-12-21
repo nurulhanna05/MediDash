@@ -29,7 +29,8 @@ with `NotImplementedError` still need their implementations.
 ## Module Contracts
 
 - `models.py` defines `Patient`, screening logic, and input validation.
-- `database.py` persists patients in SQLite and returns patient dictionaries.
+- `database.py` persists patients in SQLite (add, update, delete, search,
+  filter, CSV import) and returns patient dictionaries.
 - `charts.py` accepts a list of patient dictionaries and returns statistics
   and chart figures.
 - `ui.py` builds the Flet application without embedding SQL or BMI logic.

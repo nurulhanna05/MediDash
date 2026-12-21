@@ -71,6 +71,42 @@ def add_patient(
         conn.close()
 
 
+def update_patient(
+    patient: Patient,
+    db_path: str | Path = DEFAULT_DB_PATH,
+) -> bool:
+    """Replace the stored details of an existing patient.
+
+    The caller recalculates BMI and risk level on the Patient before saving.
+    Returns False when no patient has this ID.
+    """
+    conn = sqlite3.connect(db_path)
+    cursor = conn.cursor()
+    cursor.execute("""
+        UPDATE patients
+        SET name = ?, age = ?, gender = ?, blood_type = ?, bp = ?, bp_diastolic = ?, sugar = ?, cholesterol = ?, height = ?, weight = ?, bmi = ?, bmi_category = ?, risk_level = ?
+        WHERE patient_id = ?
+    """, (patient.name, patient.age, patient.gender, patient.blood_type, patient.bp, patient.bp_diastolic, patient.sugar, patient.cholesterol, patient.height, patient.weight, patient.bmi, patient.bmi_category, patient.risk_level, patient.patient_id))
+    conn.commit()
+    updated = cursor.rowcount > 0
+    conn.close()
+    return updated
+
+
+def delete_patient(
+    patient_id: str,
+    db_path: str | Path = DEFAULT_DB_PATH,
+) -> bool:
+    """Delete one patient by ID. Returns False when no patient has this ID."""
+    conn = sqlite3.connect(db_path)
+    cursor = conn.cursor()
+    cursor.execute("DELETE FROM patients WHERE patient_id = ?", (patient_id,))
+    conn.commit()
+    deleted = cursor.rowcount > 0
+    conn.close()
+    return deleted
+
+
 def get_all_patients(
     db_path: str | Path = DEFAULT_DB_PATH,
 ) -> list[dict[str, Any]]:
