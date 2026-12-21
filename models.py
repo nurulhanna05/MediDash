@@ -16,8 +16,8 @@ class Patient:
     age: int
     gender: str
     blood_type: str
-    bp_systolic: float
-    bp_diastolic: float
+    bp: int
+    bp_diastolic: int
     sugar: float
     cholesterol: float
     height: float
