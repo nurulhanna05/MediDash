@@ -1,0 +1,163 @@
+"""Patient Records: table, filters, and a report view per patient."""
+
+import flet as ft
+
+from ui import theme as t
+from ui.components import badge, card, table, title
+from ui.preview import (bmi, bmi_category, delete_patient, can_toggle_flag,
+                        flag_patient, is_flagged, patients, risk, risk_details,
+                        unflag_patient)
+
+
+def filtered(source, render):
+    """Filter bar (ID, name, risk) plus the results it controls."""
+    by_id = ft.TextField(label="Filter by ID", col={"md": 3})
+    by_name = ft.TextField(label="Filter by name", col={"md": 3})
+    level = ft.Dropdown(
+        label="Risk", value="All", col={"md": 3},
+        options=[ft.DropdownOption(key=k)
+                 for k in ["All", "Low", "Moderate", "High"]])
+    flag = ft.Dropdown(
+        label="Flag", value="All", col={"md": 3},
+        options=[ft.DropdownOption(key=k)
+                 for k in ["All", "Flagged", "Not flagged"]])
+    results = ft.Column(horizontal_alignment=ft.CrossAxisAlignment.STRETCH)
+
+    def apply(e=None):
+        results.controls = [render([
+            p for p in source()
+            if (by_id.value or "").strip().lower() in p["patient_id"].lower()
+            and (by_name.value or "").strip().lower() in p["name"].lower()
+            and level.value in ("All", risk(p))
+            and (flag.value == "All"
+                 or (flag.value == "Flagged") == is_flagged(p))])]
+        if e:
+            results.update()
+
+    by_id.on_change = by_name.on_change = apply
+    level.on_select = flag.on_select = apply
+    apply()
+    return [card(ft.ResponsiveRow([by_id, by_name, level, flag])), results], apply
+
+
+
+def records(page, changed, edit, open_patient=None, back=None):
+    """changed() refreshes the dashboard, edit(patient) opens the edit form.
+
+    open_patient: show this patient's full profile first (from the flagged list).
+    back: function that returns to the flagged list; None means back to records.
+    """
+    view = ft.Column(spacing=18,
+                     horizontal_alignment=ft.CrossAxisAlignment.STRETCH)
+
+    def show(controls, update=True):
+        view.controls = controls
+        if update:
+            view.update()
+
+    def show_list(update=True):
+        def toggle(p):
+            (unflag_patient if is_flagged(p) else flag_patient)(p)
+            changed()
+            refresh(True)
+
+        parts, refresh = filtered(lambda: patients, lambda rows: table(
+            rows, on_open=show_report, flag_status=True,
+            action=(lambda p: ("Unflag" if is_flagged(p) else "Flag")
+                    if can_toggle_flag(p) else None, toggle)))
+        show([title("Patient records"),
+              ft.Text("Click a row to open the patient report. Patients at "
+                      "moderate or high risk can be flagged or unflagged.",
+                      color=t.MUTED)] + parts, update)
+
+    def detail(label, value):
+        return ft.Column([
+            ft.Text(label, size=11, color=t.MUTED),
+            ft.Text(str(value), size=15, color=t.INK,
+                    weight=ft.FontWeight.W_500),
+        ], spacing=2, col={"xs": 6, "md": 3})
+
+    def confirm_delete(p):
+        def delete(e):
+            delete_patient(p)
+            page.pop_dialog()
+            changed()
+            back() if back else show_list()
+
+        page.show_dialog(ft.AlertDialog(
+            modal=True, bgcolor=t.CARD, title=ft.Text("Delete patient record?"),
+            content=ft.Text(f'{p["name"]} ({p["patient_id"]}) '
+                            "will be removed."),
+            actions=[
+                ft.TextButton(content="Cancel", on_click=lambda e: page.pop_dialog()),
+                ft.FilledButton(content="Delete", bgcolor=t.DANGER, on_click=delete)]))
+
+    def show_report(p, update=True):
+        grid = ft.ResponsiveRow([
+            detail("Patient ID", p["patient_id"]), detail("Name", p["name"]),
+            detail("Age", p["age"]), detail("Gender", p["gender"]),
+            detail("Blood type", p["blood_type"]),
+            detail("Height", f'{p["height"]:g} m'),
+            detail("Weight", f'{p["weight"]:g} kg'),
+            detail("BMI", f"{bmi(p):.1f} ({bmi_category(p)})"),
+            detail("Blood pressure",
+                   f'{p["bp_systolic"]:g}/{p["bp_diastolic"]:g} mmHg'),
+            detail("Cholesterol", f'{p["cholesterol"]:g} mmol/L'),
+            detail("Blood sugar", f'{p["sugar"]:g} mmol/L'),
+            ft.Column([ft.Text("Risk level", size=11, color=t.MUTED),
+                       ft.Row([badge(risk(p))])],
+                      spacing=2, col={"xs": 6, "md": 3}),
+        ], run_spacing=20)
+        flagged_now = is_flagged(p)
+        details = risk_details(p)
+        if flagged_now:
+            note = "This patient is flagged for follow-up."
+        elif details:
+            note = "Unflagged after nurse review."
+        else:
+            note = "Not flagged."
+        if details:
+            rows = [ft.Text(f"- {name}", color=t.INK, size=15)
+                    for _, name, _ in details]
+        else:
+            rows = [ft.Text("- None", color=t.MUTED, size=15)]
+        risk_card = card(ft.Column([
+            ft.Row([ft.Text("Risk:", color=t.INK, size=16,
+                            weight=ft.FontWeight.BOLD), badge(risk(p))]),
+            *rows,
+            ft.Text(note + " Screening aid only, not a diagnosis.",
+                    color=t.MUTED, size=12),
+        ], spacing=8))
+
+        def toggle_flag(e):
+            (unflag_patient if flagged_now else flag_patient)(p)
+            changed()
+            show_report(p)
+
+        actions = [
+            ft.FilledButton(content="Edit patient", icon=ft.Icons.EDIT_OUTLINED,
+                            on_click=lambda e: edit(p)),
+            ft.OutlinedButton(content="Delete patient", icon=ft.Icons.DELETE_OUTLINE,
+                              style=ft.ButtonStyle(color=t.DANGER),
+                              on_click=lambda e: confirm_delete(p)),
+        ]
+        if can_toggle_flag(p):
+            actions.append(ft.OutlinedButton(
+                content="Unflag patient" if flagged_now else "Flag patient",
+                icon=ft.Icons.FLAG_OUTLINED, on_click=toggle_flag))
+        show([
+            ft.Row([ft.TextButton(
+                content="Back to flagged patients" if back else "Back to records",
+                icon=ft.Icons.ARROW_BACK,
+                on_click=lambda e: back() if back else show_list())]),
+            title(p["name"]),
+            card(grid),
+            risk_card,
+            ft.Row(actions),
+        ], update)
+
+    if open_patient:
+        show_report(open_patient, update=False)
+    else:
+        show_list(update=False)
+    return [view]
