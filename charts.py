@@ -175,4 +175,4 @@ def create_charts(
     charts["blood_type"] = fig
 
     return charts
-
+ 
