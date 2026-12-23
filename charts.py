@@ -1,9 +1,7 @@
-
 """Screening statistics and Matplotlib chart generation."""
 
 from typing import Any
 import matplotlib.pyplot as plt
-
 
 def calculate_stats(
     patients: list[dict[str, Any]]
