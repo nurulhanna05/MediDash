@@ -1,12 +1,13 @@
-"""Patient data model and health-screening logic."""
+"""Patient data model and health-screening logic (aligned to SAIA 1113 proposal)."""
 
 from dataclasses import asdict, dataclass
 from typing import Any
 
-
-BMI_THRESHOLDS = (18.5, 25.0, 30.0)
-BP_THRESHOLDS = (120, 80)
-SUGAR_THRESHOLDS = (140,)
+# Asian BMI cut-offs: Underweight (<18.5), Normal (18.5-22.9), Overweight (23.0-27.4), Obese (>=27.5)
+BMI_THRESHOLDS = (18.5, 23.0, 27.5)
+# (moderate_threshold, high_threshold)
+BP_SYSTOLIC_THRESHOLDS = (120, 140)      # mmHg
+SUGAR_THRESHOLDS = (7.0, 10.0)           # mmol/L
 
 
 @dataclass
@@ -26,17 +27,47 @@ class Patient:
     bmi_category: str | None = None
     risk_level: str | None = None
 
+    def __post_init__(self) -> None:
+        # Compute derived fields on creation when metrics are valid
+        if self.height > 0 and self.weight > 0:
+            self.calculate_bmi()
+            self.classify_bmi()
+            self.assess_risk()
+
     def calculate_bmi(self) -> float:
-        """Calculate and store BMI from height in metres and weight in kilograms."""
-        raise NotImplementedError
+        """Calculate and store BMI (kg/m^2) from height (m) and weight (kg)."""
+        if self.height <= 0 or self.weight <= 0:
+            raise ValueError("Height and weight must be positive values.")
+        self.bmi = round(self.weight / (self.height ** 2), 2)
+        return self.bmi
 
     def classify_bmi(self) -> str:
-        """Classify and store the patient's BMI category."""
-        raise NotImplementedError
+        """Classify and store BMI category using Asian cut-offs."""
+        bmi_val = self.bmi if self.bmi is not None else self.calculate_bmi()
+        low, mid, high = BMI_THRESHOLDS
+
+        if bmi_val < low:
+            self.bmi_category = "Underweight"
+        elif bmi_val < mid:
+            self.bmi_category = "Normal"
+        elif bmi_val < high:
+            self.bmi_category = "Overweight"
+        else:
+            self.bmi_category = "Obese"
+        return self.bmi_category
 
     def assess_risk(self) -> str:
-        """Assess and store the patient's overall screening risk level."""
-        raise NotImplementedError
+        """Assess and store overall risk level from BP and blood sugar thresholds."""
+        bp_mod, bp_high = BP_SYSTOLIC_THRESHOLDS
+        sug_mod, sug_high = SUGAR_THRESHOLDS
+
+        if self.bp_systolic >= bp_high or self.sugar >= sug_high:
+            self.risk_level = "High"
+        elif self.bp_systolic >= bp_mod or self.sugar >= sug_mod:
+            self.risk_level = "Moderate"
+        else:
+            self.risk_level = "Low"
+        return self.risk_level
 
     def to_dict(self) -> dict[str, Any]:
         """Return the patient using the agreed database and chart data keys."""
@@ -44,15 +75,35 @@ class Patient:
 
 
 def validate_age(age: int) -> None:
-    """Raise ValueError when age is outside the accepted range."""
-    raise NotImplementedError
+    """Raise ValueError when age is outside 0..120."""
+    if isinstance(age, bool) or not isinstance(age, int):
+        raise ValueError("Age must be a whole number.")
+    if age < 0 or age > 120:
+        raise ValueError("Error: Age must be between 0 and 120")
 
 
 def validate_patient(patient: Patient) -> None:
     """Validate patient fields and raise ValueError for invalid input."""
-    raise NotImplementedError
+    if not patient.patient_id or not patient.patient_id.strip():
+        raise ValueError("Error: Patient ID cannot be empty.")
+    if not patient.name or not patient.name.strip():
+        raise ValueError("Error: Name cannot be empty.")
+
+    validate_age(patient.age)
+
+    measurements = {
+        "height": patient.height,
+        "weight": patient.weight,
+        "bp_systolic": patient.bp_systolic,
+        "bp_diastolic": patient.bp_diastolic,
+        "sugar": patient.sugar,
+        "cholesterol": patient.cholesterol,
+    }
+    for field_name, value in measurements.items():
+        if value is None or value <= 0:
+            raise ValueError(f"Error: {field_name} must be a positive value.")
 
 
 def is_duplicate_id(patient_id: str, seen_ids: set[str]) -> bool:
     """Check whether an ID is already present in the supplied ID set."""
-    raise NotImplementedError
+    return patient_id.strip() in seen_ids
