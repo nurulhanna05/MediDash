@@ -61,9 +61,9 @@ class Patient:
         bp_mod, bp_high = BP_SYSTOLIC_THRESHOLDS
         sug_mod, sug_high = SUGAR_THRESHOLDS
 
-        if self.bp_systolic >= bp_high or self.sugar >= sug_high:
+        if self.bp >= bp_high or self.sugar >= sug_high:
             self.risk_level = "High"
-        elif self.bp_systolic >= bp_mod or self.sugar >= sug_mod:
+        elif self.bp >= bp_mod or self.sugar >= sug_mod:
             self.risk_level = "Moderate"
         else:
             self.risk_level = "Low"
@@ -91,10 +91,14 @@ def validate_patient(patient: Patient) -> None:
 
     validate_age(patient.age)
 
+    if patient.height is None or patient.height <= 0:
+        raise ValueError("Error: height must be a positive value.")
+    if patient.height > 3.0:
+        raise ValueError("Warning: Please enter height in metres.")
+
     measurements = {
-        "height": patient.height,
         "weight": patient.weight,
-        "bp_systolic": patient.bp_systolic,
+        "bp": patient.bp,
         "bp_diastolic": patient.bp_diastolic,
         "sugar": patient.sugar,
         "cholesterol": patient.cholesterol,

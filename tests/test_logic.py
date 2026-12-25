@@ -1,5 +1,26 @@
+import csv
+from pathlib import Path
 import unittest
+
 from models import Patient, is_duplicate_id, validate_age, validate_patient
+
+DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+
+
+def _parse_patient_row(row: dict[str, str]) -> Patient:
+    return Patient(
+        patient_id=row["patient_id"].strip(),
+        name=row["name"].strip(),
+        age=int(row["age"]),
+        gender=row["gender"].strip(),
+        blood_type=row["blood_type"].strip(),
+        bp=int(row["bp"]),
+        bp_diastolic=int(row["bp_diastolic"]),
+        sugar=float(row["sugar"]),
+        cholesterol=float(row["cholesterol"]),
+        height=float(row["height"]),
+        weight=float(row["weight"]),
+    )
 
 
 class TestPatientLogic(unittest.TestCase):
@@ -10,7 +31,7 @@ class TestPatientLogic(unittest.TestCase):
             "age": 45,
             "gender": "M",
             "blood_type": "O+",
-            "bp_systolic": 118,
+            "bp": 118,
             "bp_diastolic": 78,
             "sugar": 5.4,
             "cholesterol": 180,
@@ -43,7 +64,7 @@ class TestPatientLogic(unittest.TestCase):
             validate_age(True)
 
     def test_tc05_high_risk_bp_or_sugar(self):
-        p = self._make_patient(bp_systolic=148, sugar=11.2)
+        p = self._make_patient(bp=148, sugar=11.2)
         self.assertEqual(p.risk_level, "High")
 
     def test_tc06_empty_id_or_name_rejected(self):
@@ -64,6 +85,54 @@ class TestPatientLogic(unittest.TestCase):
         data = self._make_patient().to_dict()
         for key in ("patient_id", "bmi", "bmi_category", "risk_level"):
             self.assertIn(key, data)
+
+    def test_sample_patients_csv_all_valid(self):
+        csv_path = DATA_DIR / "sample_patients.csv"
+        seen_ids: set[str] = set()
+        row_count = 0
+
+        with open(csv_path, newline="", encoding="utf-8") as f:
+            reader = csv.DictReader(f)
+            for row in reader:
+                row_count += 1
+                patient = _parse_patient_row(row)
+                self.assertFalse(
+                    is_duplicate_id(patient.patient_id, seen_ids),
+                    f"Duplicate ID in sample CSV: {patient.patient_id}",
+                )
+                validate_patient(patient)
+                seen_ids.add(patient.patient_id.strip())
+
+        self.assertEqual(row_count, 150)
+
+    def test_invalid_patients_csv_validation_and_duplicates(self):
+        csv_path = DATA_DIR / "test_invalid_patients.csv"
+        seen_ids: set[str] = set()
+
+        with open(csv_path, newline="", encoding="utf-8") as f:
+            reader = csv.DictReader(f)
+            for index, row in enumerate(reader, start=2):
+                note = (row.get("note") or "").strip()
+                patient_id = (row.get("patient_id") or "").strip()
+
+                with self.subTest(line=index, patient_id=patient_id, note=note):
+                    if note.startswith("VALID:"):
+                        patient = _parse_patient_row(row)
+                        validate_patient(patient)
+                        seen_ids.add(patient.patient_id.strip())
+                    elif "duplicate patient ID" in note:
+                        self.assertTrue(is_duplicate_id(patient_id, seen_ids))
+                    elif note.startswith("INVALID:"):
+                        failed = False
+                        try:
+                            patient = _parse_patient_row(row)
+                            validate_patient(patient)
+                        except (ValueError, KeyError, TypeError):
+                            failed = True
+                        self.assertTrue(
+                            failed,
+                            f"Expected invalid row to fail validation: line {index} ({note})",
+                        )
 
 
 if __name__ == "__main__":
