@@ -44,9 +44,16 @@ def setup_database(db_path: str | Path = DEFAULT_DB_PATH) -> None:
             weight REAL,
             bmi REAL,
             bmi_category TEXT,
-            risk_level TEXT
+            risk_level TEXT,
+            reviewed INTEGER NOT NULL DEFAULT 0
         )
     """)
+    # Databases created before the reviewed column existed need it added.
+    columns = [row[1] for row in cursor.execute("PRAGMA table_info(patients)")]
+    if "reviewed" not in columns:
+        cursor.execute(
+            "ALTER TABLE patients ADD COLUMN reviewed INTEGER NOT NULL DEFAULT 0"
+        )
     conn.commit()
     conn.close()
 
@@ -87,6 +94,27 @@ def update_patient(
         SET name = ?, age = ?, gender = ?, blood_type = ?, bp_systolic = ?, bp_diastolic = ?, sugar = ?, cholesterol = ?, height = ?, weight = ?, bmi = ?, bmi_category = ?, risk_level = ?
         WHERE patient_id = ?
     """, (patient.name, patient.age, patient.gender, patient.blood_type, patient.bp_systolic, patient.bp_diastolic, patient.sugar, patient.cholesterol, patient.height, patient.weight, patient.bmi, patient.bmi_category, patient.risk_level, patient.patient_id))
+    conn.commit()
+    updated = cursor.rowcount > 0
+    conn.close()
+    return updated
+
+
+def set_reviewed(
+    patient_id: str,
+    reviewed: bool,
+    db_path: str | Path = DEFAULT_DB_PATH,
+) -> bool:
+    """Mark a patient as reviewed by a nurse (unflagged) or not (flagged).
+
+    Returns False when no patient has this ID.
+    """
+    conn = sqlite3.connect(db_path)
+    cursor = conn.cursor()
+    cursor.execute(
+        "UPDATE patients SET reviewed = ? WHERE patient_id = ?",
+        (int(reviewed), patient_id),
+    )
     conn.commit()
     updated = cursor.rowcount > 0
     conn.close()

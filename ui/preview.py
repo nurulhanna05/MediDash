@@ -37,12 +37,9 @@ def risk(p):
     return p["risk_level"]
 
 
-# Patients a nurse has unflagged after reviewing them. The database needs a
-# matching column (for example "reviewed") to keep this between sessions.
-reviewed_ids = set()
-
+# A patient's "reviewed" column is set once a nurse has unflagged them.
 def is_flagged(p):
-    return risk(p) != "Low" and p["patient_id"] not in reviewed_ids
+    return risk(p) != "Low" and not p["reviewed"]
 
 
 def flagged():
@@ -55,11 +52,13 @@ def can_toggle_flag(p):
 
 
 def unflag_patient(p):
-    reviewed_ids.add(p["patient_id"])
+    database.set_reviewed(p["patient_id"], True, DB_PATH)
+    p["reviewed"] = 1
 
 
 def flag_patient(p):
-    reviewed_ids.discard(p["patient_id"])
+    database.set_reviewed(p["patient_id"], False, DB_PATH)
+    p["reviewed"] = 0
 
 
 
@@ -135,15 +134,16 @@ def add_patient(data):
 
 def update_patient(patient, data):
     # Changed readings mean the patient must be reviewed again.
-    if any(patient[k] != data[k] for k in ("bp_systolic", "bp_diastolic", "sugar")):
-        reviewed_ids.discard(patient["patient_id"])
+    changed = any(patient[k] != data[k]
+                  for k in ("bp_systolic", "bp_diastolic", "sugar"))
     saved = _patient(data)
     database.update_patient(saved, DB_PATH)
     patient.update(saved.to_dict())
+    if changed:
+        flag_patient(patient)
 
 
 def delete_patient(patient):
-    reviewed_ids.discard(patient["patient_id"])
     database.delete_patient(patient["patient_id"], DB_PATH)
 
 
