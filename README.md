@@ -37,7 +37,7 @@ with `NotImplementedError` still need their implementations.
 - `main.py` wires the UI entry point to the Flet runner.
 
 Patient dictionaries use these keys: `patient_id`, `name`, `age`, `gender`,
-`blood_type`, `bp`, `bp_diastolic`, `sugar`, `cholesterol`, `height`,
+`blood_type`, `bp_systolic`, `bp_diastolic`, `sugar`, `cholesterol`, `height`,
 `weight`, `bmi`, `bmi_category`, and `risk_level`.
 
 ## Work Division & File Ownership

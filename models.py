@@ -17,7 +17,7 @@ class Patient:
     age: int
     gender: str
     blood_type: str
-    bp: int
+    bp_systolic: int
     bp_diastolic: int
     sugar: float
     cholesterol: float
@@ -61,9 +61,9 @@ class Patient:
         bp_mod, bp_high = BP_SYSTOLIC_THRESHOLDS
         sug_mod, sug_high = SUGAR_THRESHOLDS
 
-        if self.bp >= bp_high or self.sugar >= sug_high:
+        if self.bp_systolic >= bp_high or self.sugar >= sug_high:
             self.risk_level = "High"
-        elif self.bp >= bp_mod or self.sugar >= sug_mod:
+        elif self.bp_systolic >= bp_mod or self.sugar >= sug_mod:
             self.risk_level = "Moderate"
         else:
             self.risk_level = "Low"
@@ -98,7 +98,7 @@ def validate_patient(patient: Patient) -> None:
 
     measurements = {
         "weight": patient.weight,
-        "bp": patient.bp,
+        "bp_systolic": patient.bp_systolic,
         "bp_diastolic": patient.bp_diastolic,
         "sugar": patient.sugar,
         "cholesterol": patient.cholesterol,

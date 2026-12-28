@@ -14,7 +14,7 @@ def _parse_patient_row(row: dict[str, str]) -> Patient:
         age=int(row["age"]),
         gender=row["gender"].strip(),
         blood_type=row["blood_type"].strip(),
-        bp=int(row["bp"]),
+        bp_systolic=int(row["bp_systolic"]),
         bp_diastolic=int(row["bp_diastolic"]),
         sugar=float(row["sugar"]),
         cholesterol=float(row["cholesterol"]),
@@ -31,7 +31,7 @@ class TestPatientLogic(unittest.TestCase):
             "age": 45,
             "gender": "M",
             "blood_type": "O+",
-            "bp": 118,
+            "bp_systolic": 118,
             "bp_diastolic": 78,
             "sugar": 5.4,
             "cholesterol": 180,
@@ -64,7 +64,7 @@ class TestPatientLogic(unittest.TestCase):
             validate_age(True)
 
     def test_tc05_high_risk_bp_or_sugar(self):
-        p = self._make_patient(bp=148, sugar=11.2)
+        p = self._make_patient(bp_systolic=148, sugar=11.2)
         self.assertEqual(p.risk_level, "High")
 
     def test_tc06_empty_id_or_name_rejected(self):

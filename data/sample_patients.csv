@@ -1,4 +1,4 @@
-patient_id,name,age,gender,blood_type,bp,bp_diastolic,sugar,cholesterol,height,weight
+patient_id,name,age,gender,blood_type,bp_systolic,bp_diastolic,sugar,cholesterol,height,weight
 P001,AIMAN BIN AZMI,24,Male,O+,116,74,5.1,4.6,1.72,66.0
 P002,SITI AISYAH BINTI RAHMAN,31,Female,B+,112,72,4.9,4.8,1.56,52.5
 P003,TAN MEI LING,45,Female,A+,128,84,6.1,5.6,1.58,61.0

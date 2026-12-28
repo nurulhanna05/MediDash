@@ -36,7 +36,7 @@ def setup_database(db_path: str | Path = DEFAULT_DB_PATH) -> None:
             age INTEGER,
             gender TEXT,
             blood_type TEXT,
-            bp INTEGER,
+            bp_systolic INTEGER,
             bp_diastolic INTEGER,
             sugar REAL,
             cholesterol REAL,
@@ -63,9 +63,9 @@ def add_patient(
     cursor = conn.cursor()
     try:
         cursor.execute("""
-            INSERT INTO patients (patient_id, name, age, gender, blood_type, bp, bp_diastolic, sugar, cholesterol, height, weight, bmi, bmi_category, risk_level)
+            INSERT INTO patients (patient_id, name, age, gender, blood_type, bp_systolic, bp_diastolic, sugar, cholesterol, height, weight, bmi, bmi_category, risk_level)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """, (patient.patient_id, patient.name, patient.age, patient.gender, patient.blood_type, patient.bp, patient.bp_diastolic, patient.sugar, patient.cholesterol, patient.height, patient.weight, patient.bmi, patient.bmi_category, patient.risk_level))
+        """, (patient.patient_id, patient.name, patient.age, patient.gender, patient.blood_type, patient.bp_systolic, patient.bp_diastolic, patient.sugar, patient.cholesterol, patient.height, patient.weight, patient.bmi, patient.bmi_category, patient.risk_level))
         conn.commit()
     finally:
         conn.close()
@@ -84,9 +84,9 @@ def update_patient(
     cursor = conn.cursor()
     cursor.execute("""
         UPDATE patients
-        SET name = ?, age = ?, gender = ?, blood_type = ?, bp = ?, bp_diastolic = ?, sugar = ?, cholesterol = ?, height = ?, weight = ?, bmi = ?, bmi_category = ?, risk_level = ?
+        SET name = ?, age = ?, gender = ?, blood_type = ?, bp_systolic = ?, bp_diastolic = ?, sugar = ?, cholesterol = ?, height = ?, weight = ?, bmi = ?, bmi_category = ?, risk_level = ?
         WHERE patient_id = ?
-    """, (patient.name, patient.age, patient.gender, patient.blood_type, patient.bp, patient.bp_diastolic, patient.sugar, patient.cholesterol, patient.height, patient.weight, patient.bmi, patient.bmi_category, patient.risk_level, patient.patient_id))
+    """, (patient.name, patient.age, patient.gender, patient.blood_type, patient.bp_systolic, patient.bp_diastolic, patient.sugar, patient.cholesterol, patient.height, patient.weight, patient.bmi, patient.bmi_category, patient.risk_level, patient.patient_id))
     conn.commit()
     updated = cursor.rowcount > 0
     conn.close()
@@ -156,7 +156,7 @@ def import_csv(
                     age=int(row["age"]),
                     gender=row["gender"].strip(),
                     blood_type=row["blood_type"].strip(),
-                    bp=int(row["bp"]),
+                    bp_systolic=int(row["bp_systolic"]),
                     bp_diastolic=int(row["bp_diastolic"]),
                     sugar=float(row["sugar"]),
                     cholesterol=float(row["cholesterol"]),

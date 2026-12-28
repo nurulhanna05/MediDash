@@ -1,4 +1,4 @@
-patient_id,name,age,gender,blood_type,bp,bp_diastolic,sugar,cholesterol,height,weight,note
+patient_id,name,age,gender,blood_type,bp_systolic,bp_diastolic,sugar,cholesterol,height,weight,note
 T001,ALIA BINTI KAMAL,28,Female,O+,110,70,5.0,4.5,1.50,41.4,VALID: BMI 18.4 -> Underweight
 T002,NORA BINTI HASHIM,30,Female,B+,110,70,5.0,4.5,1.50,41.625,VALID: BMI exactly 18.5 -> Normal
 T003,LIM SU YIN,32,Female,A+,110,70,5.0,4.5,1.50,51.525,VALID: BMI 22.9 -> Normal
