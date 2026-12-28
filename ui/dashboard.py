@@ -4,8 +4,8 @@ import flet as ft
 
 from ui import theme as t
 from ui.components import card, kpi, table, title
-from ui.preview import (bmi, chart_png, flagged, hypertension_count, patients,
-                        risk, unflag_patient)
+from ui.preview import (all_patients, bmi, chart_png, flagged,
+                        hypertension_count, risk, unflag_patient)
 # Later: build the figures with charts.py instead of preview.chart_png.
 
 
@@ -42,6 +42,7 @@ def show_flagged_list(page, changed, open_profile):
 
 
 def dashboard(page, changed=lambda: None, open_profile=lambda p: None):
+    patients = all_patients()
     total = len(patients)
     count = len(flagged())
     high = sum(risk(p) == "High" for p in patients)

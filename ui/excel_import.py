@@ -2,6 +2,7 @@
 
 import csv
 import re
+import sqlite3
 
 import flet as ft
 from openpyxl import load_workbook
@@ -91,7 +92,11 @@ def import_file(path):
         if wrong:
             problems.append(f"Row {number}: " + " ".join(wrong))
             continue
-        add_patient({"patient_id": next_id(), **data})
+        try:
+            add_patient({"patient_id": next_id(), **data})
+        except (ValueError, sqlite3.IntegrityError) as error:
+            problems.append(f"Row {number}: {error}")
+            continue
         added += 1
     return added, problems
 

@@ -4,9 +4,9 @@ import flet as ft
 
 from ui import theme as t
 from ui.components import badge, card, table, title
-from ui.preview import (bmi, bmi_category, delete_patient, can_toggle_flag,
-                        flag_patient, is_flagged, patients, risk, risk_details,
-                        unflag_patient)
+from ui.preview import (all_patients, bmi, bmi_category, delete_patient,
+                        can_toggle_flag, flag_patient, is_flagged, risk,
+                        risk_details, unflag_patient)
 
 
 def filtered(source, render):
@@ -61,7 +61,7 @@ def records(page, changed, edit, open_patient=None, back=None):
             changed()
             refresh(True)
 
-        parts, refresh = filtered(lambda: patients, lambda rows: table(
+        parts, refresh = filtered(all_patients, lambda rows: table(
             rows, on_open=show_report, flag_status=True,
             action=(lambda p: ("Unflag" if is_flagged(p) else "Flag")
                     if can_toggle_flag(p) else None, toggle)))

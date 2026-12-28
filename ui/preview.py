@@ -1,49 +1,40 @@
-"""TEMPORARY stand-ins so the UI runs before the other modules are ready.
+"""Bridge between the screens and the rest of MediDash.
 
-Later, replace each block with the real code and change the imports:
-  data and add/update/delete -> database.py
-  bmi, risk, classification  -> models.py
-  chart_png and statistics   -> charts.py
-Only this file needs to change; the screens never touch the data directly.
+  data and add/update/delete -> database.py (SQLite)
+  bmi, risk, classification  -> models.py (stored with each patient)
+  chart_png and statistics   -> TEMPORARY, replace with charts.py later
+Only this file talks to those modules; the screens never touch the data directly.
 """
 
 from io import BytesIO
+from pathlib import Path
 
 from matplotlib.figure import Figure
 
+import database
+from models import Patient, validate_patient
 from ui import theme as t
 
-# ---------- DUMMY DATA (replace with database.py later) ----------
+# ---------- DATA (database.py) ----------
 FIELDS = ["patient_id", "name", "age", "gender", "blood_type", "height",
           "weight", "bp_systolic", "bp_diastolic", "cholesterol", "sugar"]
-ROWS = [
-    ("P001", "Aina", 23, "Female", "O+", 1.60, 52, 112, 72, 4.3, 5.1),
-    ("P002", "Ben", 31, "Male", "A+", 1.75, 80, 128, 82, 5.0, 5.6),
-    ("P003", "Chong", 45, "Male", "B+", 1.70, 78, 142, 91, 5.8, 6.4),
-    ("P004", "Devi", 52, "Female", "AB+", 1.58, 66, 135, 86, 5.5, 7.8),
-    ("P005", "Emir", 60, "Male", "O-", 1.68, 82, 150, 95, 6.1, 10.4),
-    ("P006", "Farah", 29, "Female", "A+", 1.63, 55, 116, 75, 4.5, 5.0),
-    ("P007", "Gopal", 67, "Male", "O+", 1.66, 70, 148, 90, 6.0, 8.2),
-    ("P008", "Hui Min", 38, "Female", "B+", 1.62, 68, 124, 80, 5.1, 5.9),
-    ("P009", "Irfan", 41, "Male", "O+", 1.73, 86, 131, 85, 5.4, 6.2),
-    ("P010", "Julia", 55, "Female", "A-", 1.57, 70, 139, 88, 5.9, 7.1),
-    ("P011", "Kumar", 48, "Male", "B+", 1.71, 75, 126, 81, 5.2, 6.0),
-    ("P012", "Lina", 72, "Female", "AB+", 1.55, 60, 155, 92, 6.3, 11.0),
-]
-patients = [dict(zip(FIELDS, row)) for row in ROWS]
+# Next to the code, so the same file is used whatever folder the app starts in.
+DB_PATH = Path(__file__).resolve().parents[1] / "data" / "medidash.db"
+database.setup_database(DB_PATH)
 
 
-# ---------- PLACEHOLDER RULES (replace with models.py later) ----------
+def all_patients():
+    """Every patient in the database, as dictionaries."""
+    return database.get_all_patients(DB_PATH)
+
+
+# ---------- RULES (models.py works these out when a patient is saved) ----------
 def bmi(p):
-    return p["weight"] / p["height"] ** 2
+    return p["bmi"]
 
 
 def risk(p):
-    if p["bp_systolic"] >= 140 or p["sugar"] >= 10:
-        return "High"
-    if p["bp_systolic"] >= 120 or p["sugar"] >= 7:
-        return "Moderate"
-    return "Low"
+    return p["risk_level"]
 
 
 # Patients a nurse has unflagged after reviewing them. The database needs a
@@ -55,7 +46,7 @@ def is_flagged(p):
 
 
 def flagged():
-    return [p for p in patients if is_flagged(p)]
+    return [p for p in all_patients() if is_flagged(p)]
 
 
 def can_toggle_flag(p):
@@ -82,17 +73,12 @@ last_id = 0
 
 def next_id():
     global last_id
-    last_id = max([last_id] + [id_number(p) for p in patients])
+    last_id = max([last_id] + [id_number(p) for p in all_patients()])
     return f"P{last_id + 1:03d}"
 
 
 def bmi_category(p):
-    value = bmi(p)
-    if value < 18.5:
-        return "Underweight"
-    if value < 23:
-        return "Normal"
-    return "Overweight" if value < 27.5 else "Obese"
+    return p["bmi_category"]
 
 
 def reasons(p):
@@ -131,28 +117,39 @@ def risk_details(p):
 
 
 def hypertension_count():
-    return sum(p["bp_systolic"] >= 140 for p in patients)
+    return sum(p["bp_systolic"] >= 140 for p in all_patients())
 
 
-# ---- storage (replace with database.py) ----
+# ---- storage ----
+def _patient(data):
+    """Build a validated Patient; models.py works out BMI and risk."""
+    patient = Patient(**{key: data[key] for key in FIELDS})
+    validate_patient(patient)
+    return patient
+
+
 def add_patient(data):
-    patients.append(data)
+    """Save a new patient. Raises ValueError or sqlite3.IntegrityError."""
+    database.add_patient(_patient(data), DB_PATH)
 
 
 def update_patient(patient, data):
     # Changed readings mean the patient must be reviewed again.
     if any(patient[k] != data[k] for k in ("bp_systolic", "bp_diastolic", "sugar")):
         reviewed_ids.discard(patient["patient_id"])
-    patient.update(data)
+    saved = _patient(data)
+    database.update_patient(saved, DB_PATH)
+    patient.update(saved.to_dict())
 
 
 def delete_patient(patient):
     reviewed_ids.discard(patient["patient_id"])
-    patients.remove(patient)
+    database.delete_patient(patient["patient_id"], DB_PATH)
 
 
 # ---------- PLACEHOLDER CHARTS (replace with charts.py later) ----------
 def chart_png(kind):
+    patients = all_patients()
     fig = Figure(figsize=(4.4, 3), layout="constrained", facecolor=t.CARD)
     ax = fig.subplots()
     ax.set_facecolor(t.CARD)

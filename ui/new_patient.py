@@ -1,5 +1,7 @@
 """New Patient / Edit Patient form with a message under each invalid field."""
 
+import sqlite3
+
 import flet as ft
 
 from ui import theme as t
@@ -67,14 +69,21 @@ def patient_form(page, patient=None, done=None, changed=lambda: None):
         if any(t.visible for t in errors.values()):
             message.value = "Not saved. Fix the fields marked in red."
             message.color = t.DANGER
-        elif patient:
-            update_patient(patient, data)
-            changed()
-            done()
+            page.update()
             return
+        try:
+            if patient:
+                update_patient(patient, data)
+            else:
+                add_patient(data)
+        except (ValueError, sqlite3.Error) as error:
+            message.value = f"Not saved. {error}"
+            message.color = t.DANGER
         else:
-            add_patient(data)
             changed()
+            if patient:
+                done()
+                return
             for key, control in inputs.items():
                 control.value = None if key in choices else ""
             inputs["patient_id"].value = next_id()
