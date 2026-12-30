@@ -1,9 +1,11 @@
 """Patient Records: table, filters, and a report view per patient."""
 
+import sqlite3
+
 import flet as ft
 
 from ui import theme as t
-from ui.components import badge, card, table, title
+from ui.components import badge, card, close, notify, table, title
 from ui.preview import (all_patients, bmi, bmi_category, delete_patient,
                         can_toggle_flag, flag_patient, is_flagged, risk,
                         risk_details, unflag_patient)
@@ -41,6 +43,20 @@ def filtered(source, render):
 
 
 
+def toggle_flag(page, p):
+    """Flag or unflag p and say so in a pop-up. Returns True when it worked."""
+    was_flagged = is_flagged(p)
+    who = f'{p["name"]} ({p["patient_id"]})'
+    try:
+        (unflag_patient if was_flagged else flag_patient)(p)
+    except sqlite3.Error as error:
+        notify(page, f"Could not update the flag for {who}. {error}", "error")
+        return False
+    notify(page, f"Unflagged {who}." if was_flagged
+           else f"Flagged {who} for follow-up.")
+    return True
+
+
 def records(page, changed, edit, open_patient=None, back=None):
     """changed() refreshes the dashboard, edit(patient) opens the edit form.
 
@@ -57,9 +73,9 @@ def records(page, changed, edit, open_patient=None, back=None):
 
     def show_list(update=True):
         def toggle(p):
-            (unflag_patient if is_flagged(p) else flag_patient)(p)
-            changed()
-            refresh(True)
+            if toggle_flag(page, p):
+                changed()
+                refresh(True)
 
         parts, refresh = filtered(all_patients, lambda rows: table(
             rows, on_open=show_report, flag_status=True,
@@ -79,18 +95,25 @@ def records(page, changed, edit, open_patient=None, back=None):
 
     def confirm_delete(p):
         def delete(e):
-            delete_patient(p)
-            page.pop_dialog()
+            close(dialog)
+            who = f'{p["name"]} ({p["patient_id"]})'
+            try:
+                delete_patient(p)
+            except (ValueError, sqlite3.Error) as error:
+                notify(page, f"Could not delete {who}. {error}", "error")
+                return
             changed()
             back() if back else show_list()
+            notify(page, f"Deleted {who}.")
 
-        page.show_dialog(ft.AlertDialog(
+        dialog = ft.AlertDialog(
             modal=True, bgcolor=t.CARD, title=ft.Text("Delete patient record?"),
             content=ft.Text(f'{p["name"]} ({p["patient_id"]}) '
                             "will be removed."),
             actions=[
-                ft.TextButton(content="Cancel", on_click=lambda e: page.pop_dialog()),
-                ft.FilledButton(content="Delete", bgcolor=t.DANGER, on_click=delete)]))
+                ft.TextButton(content="Cancel", on_click=lambda e: close(dialog)),
+                ft.FilledButton(content="Delete", bgcolor=t.DANGER, on_click=delete)])
+        page.show_dialog(dialog)
 
     def show_report(p, update=True):
         grid = ft.ResponsiveRow([
@@ -129,10 +152,10 @@ def records(page, changed, edit, open_patient=None, back=None):
                     color=t.MUTED, size=12),
         ], spacing=8))
 
-        def toggle_flag(e):
-            (unflag_patient if flagged_now else flag_patient)(p)
-            changed()
-            show_report(p)
+        def flag_clicked(e):
+            if toggle_flag(page, p):
+                changed()
+                show_report(p)
 
         actions = [
             ft.FilledButton(content="Edit patient", icon=ft.Icons.EDIT_OUTLINED,
@@ -144,7 +167,7 @@ def records(page, changed, edit, open_patient=None, back=None):
         if can_toggle_flag(p):
             actions.append(ft.OutlinedButton(
                 content="Unflag patient" if flagged_now else "Flag patient",
-                icon=ft.Icons.FLAG_OUTLINED, on_click=toggle_flag))
+                icon=ft.Icons.FLAG_OUTLINED, on_click=flag_clicked))
         show([
             ft.Row([ft.TextButton(
                 content="Back to flagged patients" if back else "Back to records",

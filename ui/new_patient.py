@@ -5,10 +5,10 @@ import sqlite3
 import flet as ft
 
 from ui import theme as t
-from ui.components import card, title
+from ui.components import card, notify, title
 from ui.excel_import import import_card
 from ui.preview import FIELDS, add_patient, next_id, update_patient
-from ui.validation import check
+from ui.validation import WRONG_TYPE, check
 
 def patient_form(page, patient=None, done=None, changed=lambda: None):
     labels = ["Patient ID (automatic)", "Name", "Age", "Gender", "Blood type",
@@ -17,6 +17,7 @@ def patient_form(page, patient=None, done=None, changed=lambda: None):
     choices = {"gender": ["Female", "Male"],
                "blood_type": ["A+", "A-", "B+", "B-",
                               "AB+", "AB-", "O+", "O-"]}
+    names = dict(zip(FIELDS, labels))
     inputs, errors, boxes = {}, {}, []
 
     def validate(key):
@@ -27,7 +28,12 @@ def patient_form(page, patient=None, done=None, changed=lambda: None):
 
     def live(key):
         def handler(e):
+            before = errors[key].value
             validate(key)
+            problem = errors[key].value
+            # Pop up once when the wrong kind of data is typed, not every key.
+            if problem in WRONG_TYPE and problem != before:
+                notify(page, f"{names[key]}: {problem}", "warning")
             page.update()
         return handler
 
@@ -66,9 +72,12 @@ def patient_form(page, patient=None, done=None, changed=lambda: None):
         if top and bottom and top <= bottom:
             errors["bp_diastolic"].value = "Must be lower than systolic BP."
             errors["bp_diastolic"].visible = True
-        if any(t.visible for t in errors.values()):
+        wrong = [names[key] for key in FIELDS if errors[key].visible]
+        if wrong:
             message.value = "Not saved. Fix the fields marked in red."
             message.color = t.DANGER
+            notify(page, "Not saved. Check these fields: "
+                   + ", ".join(wrong) + ".", "error")
             page.update()
             return
         try:
@@ -79,16 +88,20 @@ def patient_form(page, patient=None, done=None, changed=lambda: None):
         except (ValueError, sqlite3.Error) as error:
             message.value = f"Not saved. {error}"
             message.color = t.DANGER
+            notify(page, f"Could not save the patient. {error}", "error")
         else:
             changed()
+            who = f'{data["name"]} ({data["patient_id"]})'
             if patient:
                 done()
+                notify(page, f"Updated {who}.")
                 return
             for key, control in inputs.items():
                 control.value = None if key in choices else ""
             inputs["patient_id"].value = next_id()
             message.value = f'Saved {data["patient_id"]}.'
             message.color = t.ACCENT
+            notify(page, f"Added {who}.")
         page.update()
 
     buttons = [ft.FilledButton(content="Save changes" if patient else "Save patient",

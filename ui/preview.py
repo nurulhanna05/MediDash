@@ -2,15 +2,14 @@
 
   data and add/update/delete -> database.py (SQLite)
   bmi, risk, classification  -> models.py (stored with each patient)
-  chart_png and statistics   -> TEMPORARY, replace with charts.py later
+  statistics and charts      -> charts.py (figures turned into PNGs here)
 Only this file talks to those modules; the screens never touch the data directly.
 """
 
 from io import BytesIO
 from pathlib import Path
 
-from matplotlib.figure import Figure
-
+import charts
 import database
 from models import Patient, validate_patient
 from ui import theme as t
@@ -115,10 +114,6 @@ def risk_details(p):
     return items
 
 
-def hypertension_count():
-    return sum(p["bp_systolic"] >= 140 for p in all_patients())
-
-
 # ---- storage ----
 def _patient(data):
     """Build a validated Patient; models.py works out BMI and risk."""
@@ -137,56 +132,32 @@ def update_patient(patient, data):
     changed = any(patient[k] != data[k]
                   for k in ("bp_systolic", "bp_diastolic", "sugar"))
     saved = _patient(data)
-    database.update_patient(saved, DB_PATH)
+    if not database.update_patient(saved, DB_PATH):
+        raise ValueError("This patient no longer exists.")
     patient.update(saved.to_dict())
     if changed:
         flag_patient(patient)
 
 
 def delete_patient(patient):
-    database.delete_patient(patient["patient_id"], DB_PATH)
+    """Raises ValueError when the patient is already gone."""
+    if not database.delete_patient(patient["patient_id"], DB_PATH):
+        raise ValueError("This patient no longer exists.")
 
 
-# ---------- PLACEHOLDER CHARTS (replace with charts.py later) ----------
-def chart_png(kind):
-    patients = all_patients()
-    fig = Figure(figsize=(4.4, 3), layout="constrained", facecolor=t.CARD)
-    ax = fig.subplots()
-    ax.set_facecolor(t.CARD)
-    colors = {"Low": "#2E9E69", "Moderate": "#E5A11C", "High": t.DANGER}
-    if not patients:
-        ax.text(0.5, 0.5, "No records yet", ha="center", color=t.MUTED)
-        ax.axis("off")
-    elif kind == "blood_type":
-        types = [p["blood_type"] for p in patients]
-        labels = sorted(set(types))
-        counts = [types.count(t) for t in labels]
-        ax.pie(counts, startangle=90,
-               wedgeprops={"width": 0.38, "edgecolor": t.CARD})
-        ax.text(0, 0, f"{len(patients)}\npatients", ha="center",
-                va="center", color=t.INK)
-        ax.legend([f"{t}: {n}" for t, n in zip(labels, counts)],
-                  loc="center left", bbox_to_anchor=(0.95, 0.5),
-                  frameon=False, fontsize=8, labelcolor=t.INK)
-    else:
-        ages = [p["age"] for p in patients]
-        values = [bmi(p) if kind == "bmi" else p[kind] for p in patients]
-        ax.scatter(ages, values, s=45, edgecolors=t.CARD,
-                   c=[colors[risk(p)] for p in patients])
-        if kind == "bp_systolic":
-            ax.scatter(ages, [p["bp_diastolic"] for p in patients],
-                       marker="^", color=t.ACCENT, label="Diastolic")
-            ax.scatter([], [], color=t.MUTED, label="Systolic")
-            ax.legend(frameon=False, fontsize=8, labelcolor=t.INK)
-        limits = {"bmi": [23, 27.5], "bp_systolic": [120, 140],
-                  "sugar": [7, 10]}
-        for limit in limits.get(kind, []):
-            ax.axhline(limit, color=t.MUTED, linestyle="--", linewidth=0.8)
-        ax.set_xlabel("Age (years)", color=t.MUTED)
-        ax.grid(axis="y", color=t.LINE)
-        ax.set_axisbelow(True)
-        ax.spines[["top", "right", "left"]].set_visible(False)
-        ax.tick_params(colors=t.MUTED, labelsize=8, length=0)
-    buffer = BytesIO()
-    fig.savefig(buffer, format="png", dpi=160)
-    return buffer.getvalue()
+# ---------- STATISTICS AND CHARTS (charts.py) ----------
+def stats(patients):
+    """Totals, high-risk %, average BMI and hypertension count."""
+    return charts.calculate_stats(patients)
+
+
+def chart_images(patients, dpi=160):
+    """Every chart from charts.py as PNG bytes, in the current theme."""
+    style = {"card": t.CARD, "ink": t.INK, "muted": t.MUTED, "line": t.LINE,
+             "accent": t.ACCENT, "high": t.DANGER}
+    images = {}
+    for kind, fig in charts.create_charts(patients, style).items():
+        buffer = BytesIO()
+        fig.savefig(buffer, format="png", dpi=dpi)
+        images[kind] = buffer.getvalue()
+    return images

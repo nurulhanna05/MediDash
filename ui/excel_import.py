@@ -8,7 +8,7 @@ import flet as ft
 from openpyxl import load_workbook
 
 from ui import theme as t
-from ui.components import card
+from ui.components import card, notify
 from ui.preview import add_patient, next_id
 from ui.validation import check
 
@@ -118,6 +118,7 @@ def import_card(page, changed, refresh_id):
             added, problems = import_file(files[0].path)
         except Exception as error:  # unreadable file or wrong columns
             show([f"Import failed. {error}"], t.DANGER)
+            notify(page, f"Import failed. {error}", "error")
         else:
             lines = [f"Imported {added} patient(s). New IDs were assigned "
                      "automatically."]
@@ -127,6 +128,14 @@ def import_card(page, changed, refresh_id):
                 if len(problems) > 8:
                     lines.append(f"...and {len(problems) - 8} more.")
             show(lines, t.DANGER if problems and not added else t.ACCENT)
+            if not added:
+                notify(page, "No patients imported. See the rows listed "
+                       "under the import button.", "error")
+            elif problems:
+                notify(page, f"Imported {added} patient(s), skipped "
+                       f"{len(problems)} row(s).", "warning")
+            else:
+                notify(page, f"Imported {added} patient(s).")
             changed()
             refresh_id()
         page.update()

@@ -45,7 +45,6 @@ def main(page: ft.Page):
 
         def open_profile(patient):
             """From the flagged list: open the patient's full profile."""
-            page.pop_dialog()
             show(2, patient, back=back_to_flagged)
 
         def back_to_flagged():
@@ -79,14 +78,18 @@ def main(page: ft.Page):
                         weight=ft.FontWeight.BOLD),
                 ft.Text("PATIENT CARE", color="#9BA9B0", size=9),
             ], spacing=1),
-        ], spacing=11, tight=True)
+        ], spacing=20, tight=True)
         rail = ft.NavigationRail(
             extended=True, min_extended_width=228, selected_index=0,
             bgcolor=t.SIDEBAR, indicator_color=t.NAV_ON,
             selected_label_text_style=ft.TextStyle(
                 color="#FFFFFF", weight=ft.FontWeight.BOLD, size=12),
             unselected_label_text_style=ft.TextStyle(color="#B1BEC6", size=12),
-            leading=ft.Container(logo, padding=ft.Padding(14, 18, 10, 20)),
+            # Full width and left-aligned, so the logo lines up with the
+            # icons and labels below instead of being centred.
+            leading=ft.Container(logo, width=228,
+                                 alignment=ft.Alignment.CENTER_LEFT,
+                                 padding=ft.Padding(20, 18, 10, 20)),
             destinations=[
                 destination(ft.Icons.GRID_VIEW_ROUNDED, "Dashboard"),
                 destination(ft.Icons.PERSON_ADD_ALT_1_ROUNDED, "New Patient"),
@@ -99,7 +102,7 @@ def main(page: ft.Page):
                 ft.Column([
                     ft.Text("PATIENT MANAGEMENT", color=t.MUTED, size=9,
                             weight=ft.FontWeight.BOLD),
-                    ft.Text("Welcome back", color=t.INK, size=17,
+                    ft.Text("Welcome Back", color=t.INK, size=17,
                             weight=ft.FontWeight.BOLD),
                 ], spacing=2, expand=True),
                 ft.IconButton(

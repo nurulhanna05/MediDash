@@ -1,7 +1,20 @@
 """Screening statistics and Matplotlib chart generation."""
 
+import math
 from typing import Any
-import matplotlib.pyplot as plt
+
+from matplotlib.figure import Figure
+
+from models import (BMI_THRESHOLDS, BP_SYSTOLIC_THRESHOLDS,
+                    SUGAR_THRESHOLDS)
+
+# Colours used when the caller does not pass its own (light theme).
+DEFAULT_STYLE = {
+    "card": "#FFFFFF", "ink": "#18343B", "muted": "#71848A",
+    "line": "#E3ECEE", "accent": "#287F78",
+    "low": "#2E9E69", "moderate": "#E5A11C", "high": "#C65F5B",
+}
+
 
 def calculate_stats(
     patients: list[dict[str, Any]]
@@ -22,15 +35,11 @@ def calculate_stats(
         in ("high", "high risk")
     )
 
+    # Suspected hypertension: systolic BP at or above the high limit (140).
     bp_count = sum(
         1 for p in patients
-        if (
-            p.get("bp_systolic") is not None
-            and float(p["bp_systolic"]) >= 120
-        ) or (
-            p.get("bp_diastolic") is not None
-            and float(p["bp_diastolic"]) >= 80
-        )
+        if p.get("bp_systolic") is not None
+        and float(p["bp_systolic"]) >= BP_SYSTOLIC_THRESHOLDS[1]
     )
 
     average_bmi = (
@@ -51,63 +60,113 @@ def calculate_stats(
     }
 
 
+def _new_chart(style: dict[str, str]) -> tuple[Figure, Any]:
+    """One figure with the shared look: same size, no box, light grid."""
+    fig = Figure(figsize=(4.4, 3), layout="constrained",
+                 facecolor=style["card"])
+    ax = fig.subplots()
+    ax.set_facecolor(style["card"])
+    ax.grid(axis="y", color=style["line"])
+    ax.set_axisbelow(True)
+    ax.spines[["top", "right", "left"]].set_visible(False)
+    ax.spines["bottom"].set_color(style["line"])
+    ax.tick_params(colors=style["muted"], labelsize=8, length=0)
+    return fig, ax
+
+
+def _no_data(ax: Any, style: dict[str, str]) -> None:
+    ax.text(0.5, 0.5, "No records yet", ha="center", color=style["muted"],
+            transform=ax.transAxes)
+    ax.axis("off")
+
+
+def _histogram(
+    ax: Any,
+    values: list[float],
+    width: float,
+    limits: tuple[float, ...],
+    colors: list[str],
+    style: dict[str, str],
+) -> None:
+    """Bars coloured by the band they fall in, dashed lines at the limits.
+
+    colors has one more entry than limits: below the first limit, between
+    each pair, and above the last one.
+    """
+    low = math.floor(min(values) / width) * width
+    high = math.ceil(max(values) / width) * width + width
+    edges = [low + i * width for i in range(round((high - low) / width) + 1)]
+    _, _, bars = ax.hist(values, bins=edges, edgecolor=style["card"],
+                         linewidth=0.6)
+    for bar in bars:
+        band = sum(bar.get_x() >= limit for limit in limits)
+        bar.set_facecolor(colors[band])
+    for limit in limits:
+        ax.axvline(limit, color=style["muted"], linestyle="--", linewidth=0.8)
+    ax.set_ylabel("Patients", color=style["muted"], fontsize=9)
+
+
 def create_charts(
     patients: list[dict[str, Any]],
+    style: dict[str, str] | None = None,
 ) -> dict[str, Any]:
-    """Create chart figures for BMI, BP, cholesterol, glucose, and blood type."""
+    """Create chart figures for BMI, BP, cholesterol, glucose, and blood type.
 
+    style: colours to draw with (keys as in DEFAULT_STYLE), for example to
+    match a dark theme.
+    """
+    style = {**DEFAULT_STYLE, **(style or {})}
+    ok, warn, bad = style["low"], style["moderate"], style["high"]
     charts = {}
 
-    # 1. BMI Chart
+    # 1. BMI Chart: underweight, normal, overweight, obese
     bmi_values = [
         float(p["bmi"])
         for p in patients
         if p.get("bmi") is not None
     ]
 
-    fig, ax = plt.subplots(figsize=(7, 4))
+    fig, ax = _new_chart(style)
 
     if bmi_values:
-        ax.hist(bmi_values, bins=10, edgecolor="black")
-        ax.set_xlabel("BMI")
-        ax.set_ylabel("Number of Patients")
+        _histogram(ax, bmi_values, 0.5, BMI_THRESHOLDS,
+                   [warn, ok, warn, bad], style)
+        ax.set_xlabel("BMI (kg/m²)", color=style["muted"], fontsize=9)
     else:
-        ax.text(0.5, 0.5, "No BMI data available", ha="center")
+        _no_data(ax, style)
 
-    ax.set_title("BMI Distribution")
     charts["bmi"] = fig
 
-    # 2. Blood Pressure Chart
-    systolic = [
-        float(p["bp_systolic"])
+    # 2. Blood Pressure Chart: one point per patient, by age
+    readings = [
+        (p["age"], float(p["bp_systolic"]), float(p["bp_diastolic"]),
+         p.get("risk_level"))
         for p in patients
         if p.get("bp_systolic") is not None
+        and p.get("bp_diastolic") is not None
     ]
 
-    diastolic = [
-        float(p["bp_diastolic"])
-        for p in patients
-        if p.get("bp_diastolic") is not None
-    ]
+    fig, ax = _new_chart(style)
 
-    fig, ax = plt.subplots(figsize=(7, 4))
+    if readings:
+        risk_colors = {"Low": ok, "Moderate": warn, "High": bad}
+        ages = [age for age, _, _, _ in readings]
+        ax.scatter(ages, [s for _, s, _, _ in readings], s=30,
+                   edgecolors=style["card"], linewidths=0.6,
+                   c=[risk_colors.get(r, style["muted"])
+                      for _, _, _, r in readings])
+        ax.scatter(ages, [d for _, _, d, _ in readings], s=22, marker="^",
+                   color=style["accent"], alpha=0.75, label="Diastolic")
+        ax.scatter([], [], color=style["muted"], label="Systolic (by risk)")
+        for limit in BP_SYSTOLIC_THRESHOLDS:
+            ax.axhline(limit, color=style["muted"], linestyle="--",
+                       linewidth=0.8)
+        ax.legend(frameon=False, fontsize=8, labelcolor=style["ink"])
+        ax.set_xlabel("Age (years)", color=style["muted"], fontsize=9)
+        ax.set_ylabel("mmHg", color=style["muted"], fontsize=9)
+    else:
+        _no_data(ax, style)
 
-    if systolic:
-        ax.plot(range(1, len(systolic) + 1), systolic,
-                marker="o", label="Systolic")
-
-    if diastolic:
-        ax.plot(range(1, len(diastolic) + 1), diastolic,
-                marker="o", label="Diastolic")
-
-    ax.set_title("Blood Pressure Readings")
-    ax.set_xlabel("Patient Number")
-    ax.set_ylabel("Blood Pressure (mmHg)")
-
-    if systolic or diastolic:
-        ax.legend()
-
-    ax.grid(True)
     charts["bp"] = fig
 
     # 3. Cholesterol Chart
@@ -117,41 +176,43 @@ def create_charts(
         if p.get("cholesterol") is not None
     ]
 
-    fig, ax = plt.subplots(figsize=(7, 4))
+    fig, ax = _new_chart(style)
 
     if cholesterol:
-        ax.hist(cholesterol, bins=10, edgecolor="black")
+        _histogram(ax, cholesterol, 0.25, (), [style["accent"]], style)
+        ax.set_xlabel("Cholesterol (mmol/L)", color=style["muted"],
+                      fontsize=9)
+    else:
+        _no_data(ax, style)
 
-    ax.set_title("Cholesterol Distribution")
-    ax.set_xlabel("Cholesterol Level")
-    ax.set_ylabel("Number of Patients")
     charts["cholesterol"] = fig
 
-    # 4. Blood Sugar Chart
+    # 4. Blood Sugar Chart: normal, raised, high
     glucose = [
         float(p["sugar"])
         for p in patients
         if p.get("sugar") is not None
     ]
 
-    fig, ax = plt.subplots(figsize=(7, 4))
+    fig, ax = _new_chart(style)
 
     if glucose:
-        ax.hist(glucose, bins=10, edgecolor="black")
+        _histogram(ax, glucose, 0.5, SUGAR_THRESHOLDS, [ok, warn, bad], style)
+        ax.set_xlabel("Blood sugar (mmol/L)", color=style["muted"],
+                      fontsize=9)
+    else:
+        _no_data(ax, style)
 
-    ax.set_title("Blood Sugar Distribution")
-    ax.set_xlabel("Blood Sugar Level")
-    ax.set_ylabel("Number of Patients")
     charts["glucose"] = fig
 
-    # 5. Blood Type Pie Chart
+    # 5. Blood Type Donut Chart
     blood_types = [
         str(p["blood_type"]).strip()
         for p in patients
         if p.get("blood_type")
     ]
 
-    fig, ax = plt.subplots(figsize=(7, 5))
+    fig, ax = _new_chart(style)
 
     if blood_types:
         labels = sorted(set(blood_types))
@@ -159,18 +220,17 @@ def create_charts(
             blood_types.count(label) for label in labels
         ]
 
-        ax.pie(
-            counts,
-            labels=labels,
-            autopct="%1.1f%%",
-            startangle=90
-        )
+        ax.pie(counts, startangle=90,
+               wedgeprops={"width": 0.38, "edgecolor": style["card"]})
+        ax.axis("off")
+        ax.text(0, 0, f"{len(blood_types)}\npatients", ha="center",
+                va="center", color=style["ink"])
+        ax.legend([f"{label}: {n}" for label, n in zip(labels, counts)],
+                  loc="center left", bbox_to_anchor=(0.95, 0.5),
+                  frameon=False, fontsize=8, labelcolor=style["ink"])
     else:
-        ax.text(0.5, 0.5, "No blood type data available",
-                ha="center")
+        _no_data(ax, style)
 
-    ax.set_title("Blood Type Distribution")
     charts["blood_type"] = fig
 
     return charts
- 

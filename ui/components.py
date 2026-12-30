@@ -1,5 +1,7 @@
 """Reusable building blocks: title, card, KPI card, risk badge, table."""
 
+import asyncio
+
 import flet as ft
 
 from ui import theme as t
@@ -23,12 +25,22 @@ def kpi(label, value, note, icon, color):
     chip = ft.Container(ft.Icon(icon, color=color), padding=12,
                         border_radius=14,
                         bgcolor=ft.Colors.with_opacity(0.12, color))
-    text = ft.Column([
-        ft.Text(label, color=t.MUTED),
+    # Label beside the icon in a two-line slot, so the numbers line up
+    # across cards whether or not a label wraps.
+    top = ft.Row([
+        ft.Container(ft.Text(label, color=t.MUTED, max_lines=2,
+                             overflow=ft.TextOverflow.ELLIPSIS),
+                     height=44, expand=True),
+        chip,
+    ], vertical_alignment=ft.CrossAxisAlignment.START)
+    box = card(ft.Column([
+        top,
         ft.Text(str(value), size=34, weight=ft.FontWeight.BOLD, color=t.INK),
-        ft.Text(note, size=12, color=t.MUTED),
-    ], spacing=0, expand=True)
-    return card(ft.Row([text, chip]), col={"xs": 12, "sm": 6, "xl": 2.4})
+        ft.Text(note, size=12, color=t.MUTED, max_lines=2,
+                overflow=ft.TextOverflow.ELLIPSIS),
+    ], spacing=0), col={"xs": 12, "sm": 6, "xl": 2.4})
+    box.height = 172  # same size for all five cards
+    return box
 
 
 def badge(level):
@@ -38,6 +50,62 @@ def badge(level):
         bgcolor=ft.Colors.with_opacity(0.16, color), border_radius=20,
         padding=ft.Padding(left=10, right=10, top=4, bottom=4))
 
+
+
+def close(dialog):
+    """Close this dialog. page.pop_dialog() closes whatever opened last,
+    which can be a pop-up message instead of the dialog."""
+    dialog.open = False
+    dialog.update()
+
+
+def _message(message, kind):
+    """Colour and icon-plus-text row for a success, error or warning."""
+    color, icon = {
+        "success": ("#2E9E69", ft.Icons.CHECK_CIRCLE_OUTLINE),
+        "error": (t.DANGER, ft.Icons.ERROR_OUTLINE),
+        "warning": ("#C98A1B", ft.Icons.WARNING_AMBER_ROUNDED),
+    }[kind]
+    return color, ft.Row([ft.Icon(icon, color="#FFFFFF"),
+                          ft.Text(message, color="#FFFFFF", expand=True)],
+                         spacing=12)
+
+
+def notify(page, message, kind="success"):
+    """Pop-up message at the bottom: success, error or warning.
+
+    It appears behind any open dialog, so inside a dialog use dialog_notice.
+    """
+    color, row = _message(message, kind)
+    page.show_dialog(ft.SnackBar(
+        row, bgcolor=color, behavior=ft.SnackBarBehavior.FLOATING,
+        width=460, show_close_icon=True, close_icon_color="#FFFFFF",
+        duration=ft.Duration(seconds=4 if kind == "success" else 6)))
+
+
+def dialog_notice(page):
+    """The same message, shown at the top of a dialog for a few seconds.
+
+    Returns (control to put in the dialog, show(message, kind)).
+    """
+    slot = ft.Container(visible=False, border_radius=12,
+                        padding=ft.Padding(16, 10, 16, 10))
+
+    def show(message, kind="success"):
+        slot.bgcolor, slot.content = _message(message, kind)
+        slot.visible = True
+        slot.data = shown = object()  # a newer message cancels this hide
+        slot.update()
+
+        async def hide():
+            await asyncio.sleep(4 if kind == "success" else 6)
+            if slot.data is shown:
+                slot.visible = False
+                slot.update()
+
+        page.run_task(hide)
+
+    return slot, show
 
 
 def flag_chip(p):
