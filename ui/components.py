@@ -123,10 +123,19 @@ def flag_chip(p):
 
 
 sort_state = {"col": 0, "up": False}  # default: newest ID first
+# Rows shown at once. Drawing all 150 rows made each click take ~2 seconds.
+PAGE_SIZE = 25
 
 
-def table(rows, on_open=None, reasons=None, action=None, flag_status=False):
-    """Sortable table. on_open(patient) runs when a row is clicked."""
+def table(rows, on_open=None, reasons=None, action=None, flag_status=False,
+          pager=None):
+    """Sortable table, PAGE_SIZE rows at a time. on_open(patient) runs when
+    a row is clicked.
+
+    pager: {"page": 0} dict owned by the caller, so the page is kept when
+    the table is rebuilt (for example after flagging a patient).
+    """
+    pager = {"page": 0} if pager is None else pager
     if not rows:
         return card(ft.Text("No matching patients.", color=t.MUTED))
     # (heading, relative width, sort key)
@@ -174,6 +183,7 @@ def table(rows, on_open=None, reasons=None, action=None, flag_status=False):
             same = sort_state["col"] == index
             sort_state.update(col=index,
                               up=not sort_state["up"] if same else True)
+            pager["page"] = 0
             build()
             box.update()
 
@@ -206,8 +216,39 @@ def table(rows, on_open=None, reasons=None, action=None, flag_status=False):
         col = min(sort_state["col"], len(columns) - 1)
         key = columns[col][2] or columns[0][2]
         ordered = sorted(rows, key=key, reverse=not sort_state["up"])
+        pages = -(-len(ordered) // PAGE_SIZE)  # rounded up
+        pager["page"] = min(pager["page"], pages - 1)  # e.g. last row removed
+        start = pager["page"] * PAGE_SIZE
+        shown = ordered[start:start + PAGE_SIZE]
         box.controls = [line(headings, t.SOFT)]
-        box.controls += [person(p) for p in ordered]
+        box.controls += [person(p) for p in shown]
+        if pages > 1:
+            box.controls.append(footer(start, len(shown), len(ordered),
+                                       pages))
+
+    def turn(step):
+        pager["page"] += step
+        build()
+        box.update()
+
+    def footer(start, count, total, pages):
+        first, last = pager["page"] == 0, pager["page"] == pages - 1
+        return ft.Container(ft.Row([
+            text(f"Showing {start + 1}–{start + count} of {total}",
+                 t.MUTED, 12),
+            ft.Row([
+                ft.IconButton(ft.Icons.CHEVRON_LEFT, tooltip="Previous page",
+                              icon_color=t.ACCENT,
+                              disabled_color=t.LINE, disabled=first,
+                              on_click=lambda e: turn(-1)),
+                text(f"Page {pager['page'] + 1} of {pages}", t.MUTED, 12),
+                ft.IconButton(ft.Icons.CHEVRON_RIGHT, tooltip="Next page",
+                              icon_color=t.ACCENT,
+                              disabled_color=t.LINE, disabled=last,
+                              on_click=lambda e: turn(1)),
+            ], spacing=4),
+        ], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
+            padding=ft.Padding(18, 4, 8, 4))
 
     build()
     frame = card(box)

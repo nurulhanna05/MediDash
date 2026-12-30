@@ -13,12 +13,14 @@ from ui.preview import (all_patients, chart_images, flagged, stats,
 def show_flagged_list(page, changed, open_profile):
     """The 'View List' dialog. Click a row for the full patient profile."""
     holder = ft.Column()
+    pager = {"page": 0}  # stay on the same page after each unflag
     notice, notify = dialog_notice(page)  # page pop-ups would sit behind it
 
     def render(update=True):
         rows = flagged()
         holder.controls = [
-            table(rows, on_open=open_patient, action=("Unflag", unflag))
+            table(rows, on_open=open_patient, action=("Unflag", unflag),
+                  pager=pager)
             if rows else ft.Text("All flagged patients have been reviewed.",
                                  color=t.MUTED)]
         if update:
@@ -58,7 +60,7 @@ def show_flagged_list(page, changed, open_profile):
 
 def show_chart(page, name, kind):
     """A larger, sharper copy of one Population insights chart."""
-    image = chart_images(all_patients(), dpi=300)[kind]
+    image = chart_images(all_patients(), dpi=300, kinds=[kind])[kind]
     width = (page.width or 1200) / 3  # a third of the window
     dialog = ft.AlertDialog(
         bgcolor=t.CARD, title=title(name, 18),
@@ -121,7 +123,7 @@ def dashboard(page, changed=lambda: None, open_profile=lambda p: None):
         ]),
         padding=28, border_radius=22,
         gradient=ft.LinearGradient(colors=[t.GRAD1, t.GRAD2]))
-    charts = [("BMI distribution", "bmi"),
+    charts = [("BMI categories", "bmi"),
               ("Blood pressure per patient", "bp"),
               ("Cholesterol distribution", "cholesterol"),
               ("Blood sugar distribution", "glucose"),

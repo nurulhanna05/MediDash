@@ -11,8 +11,11 @@ from ui.preview import (all_patients, bmi, bmi_category, delete_patient,
                         risk_details, unflag_patient)
 
 
-def filtered(source, render):
-    """Filter bar (ID, name, risk) plus the results it controls."""
+def filtered(source, render, pager):
+    """Filter bar (ID, name, risk) plus the results it controls.
+
+    pager: the table's page; a new filter goes back to the first page.
+    """
     by_id = ft.TextField(label="Filter by ID", col={"md": 3})
     by_name = ft.TextField(label="Filter by name", col={"md": 3})
     level = ft.Dropdown(
@@ -36,8 +39,12 @@ def filtered(source, render):
         if e:
             results.update()
 
-    by_id.on_change = by_name.on_change = apply
-    level.on_select = flag.on_select = apply
+    def new_filter(e):
+        pager["page"] = 0
+        apply(e)
+
+    by_id.on_change = by_name.on_change = new_filter
+    level.on_select = flag.on_select = new_filter
     apply()
     return [card(ft.ResponsiveRow([by_id, by_name, level, flag])), results], apply
 
@@ -77,10 +84,11 @@ def records(page, changed, edit, open_patient=None, back=None):
                 changed()
                 refresh(True)
 
+        pager = {"page": 0}
         parts, refresh = filtered(all_patients, lambda rows: table(
-            rows, on_open=show_report, flag_status=True,
+            rows, on_open=show_report, flag_status=True, pager=pager,
             action=(lambda p: ("Unflag" if is_flagged(p) else "Flag")
-                    if can_toggle_flag(p) else None, toggle)))
+                    if can_toggle_flag(p) else None, toggle)), pager)
         show([title("Patient records"),
               ft.Text("Click a row to open the patient report. Patients at "
                       "moderate or high risk can be flagged or unflagged.",

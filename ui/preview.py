@@ -151,13 +151,30 @@ def stats(patients):
     return charts.calculate_stats(patients)
 
 
-def chart_images(patients, dpi=160):
-    """Every chart from charts.py as PNG bytes, in the current theme."""
+# Drawing the charts is the slowest thing the app does (about half a second),
+# so each finished image is kept until the data or the colours change.
+CHART_FIELDS = ("patient_id", "age", "bmi", "bp_systolic", "bp_diastolic",
+                "sugar", "cholesterol", "blood_type", "risk_level")
+_chart_cache = {}  # (kind, dpi) -> (what it was drawn from, PNG bytes)
+
+
+def chart_images(patients, dpi=160, kinds=None):
+    """Charts from charts.py as PNG bytes, in the current theme.
+
+    kinds: only these charts (for example ["bmi"]); all of them by default.
+    """
     style = {"card": t.CARD, "ink": t.INK, "muted": t.MUTED, "line": t.LINE,
              "accent": t.ACCENT, "high": t.DANGER}
-    images = {}
-    for kind, fig in charts.create_charts(patients, style).items():
-        buffer = BytesIO()
-        fig.savefig(buffer, format="png", dpi=dpi)
-        images[kind] = buffer.getvalue()
-    return images
+    # Flagging a patient changes nothing here, so it needs no redraw.
+    source = (tuple(style.values()),
+              tuple(tuple(p[f] for f in CHART_FIELDS) for p in patients))
+    wanted = kinds or ["bmi", "bp", "cholesterol", "glucose", "blood_type"]
+    stale = [kind for kind in wanted
+             if _chart_cache.get((kind, dpi), (None,))[0] != source]
+    if stale:
+        figures = charts.create_charts(patients, style)
+        for kind in stale:
+            buffer = BytesIO()
+            figures[kind].savefig(buffer, format="png", dpi=dpi)
+            _chart_cache[kind, dpi] = (source, buffer.getvalue())
+    return {kind: _chart_cache[kind, dpi][1] for kind in wanted}

@@ -13,7 +13,10 @@ DEFAULT_STYLE = {
     "card": "#FFFFFF", "ink": "#18343B", "muted": "#71848A",
     "line": "#E3ECEE", "accent": "#287F78",
     "low": "#2E9E69", "moderate": "#E5A11C", "high": "#C65F5B",
+    "underweight": "#3B8AC4",
 }
+
+BMI_CLASSES = ["Underweight", "Normal", "Overweight", "Obese"]
 
 
 def calculate_stats(
@@ -106,6 +109,54 @@ def _histogram(
     ax.set_ylabel("Patients", color=style["muted"], fontsize=9)
 
 
+def bmi_class(bmi: float) -> str:
+    """BMI class using the Asian cut-offs in models.py."""
+    return BMI_CLASSES[sum(bmi >= limit for limit in BMI_THRESHOLDS)]
+
+
+def _pie(
+    ax: Any,
+    labels: list[str],
+    counts: list[int],
+    style: dict[str, str],
+    colors: list[str] | None = None,
+    donut: bool = True,
+) -> None:
+    """Pie chart with counts in the legend.
+
+    donut=True cuts out the middle and shows the total there; a full pie
+    shows each slice's percentage on it and the total above the legend.
+    """
+    total = sum(counts)
+    if donut:
+        wedges, _ = ax.pie(counts, startangle=90, colors=colors,
+                           wedgeprops={"width": 0.38,
+                                       "edgecolor": style["card"]})
+        ax.text(0, 0, f"{total}\npatients", ha="center", va="center",
+                color=style["ink"])
+        heading = None
+    else:
+        wedges, _, _ = ax.pie(
+            counts, startangle=90, colors=colors,
+            wedgeprops={"edgecolor": style["card"]},
+            # Slices under 5% are too thin to hold a label.
+            autopct=lambda pct: f"{pct:.0f}%" if pct >= 5 else "",
+            pctdistance=0.68,
+            textprops={"color": "#FFFFFF", "fontsize": 8,
+                       "fontweight": "bold"})
+        heading = f"{total} patients"
+    ax.axis("off")
+    # A figure legend "outside" gets its own space, so it is never cut off.
+    legend = ax.figure.legend(
+        wedges, [f"{label}: {n} ({n / total:.0%})"
+                 for label, n in zip(labels, counts)],
+        title=heading, loc="outside right center", frameon=False,
+        fontsize=8, labelcolor=style["ink"])
+    if heading:
+        legend.get_title().set_color(style["ink"])
+        legend.get_title().set_fontsize(9)
+
+
 def create_charts(
     patients: list[dict[str, Any]],
     style: dict[str, str] | None = None,
@@ -119,19 +170,21 @@ def create_charts(
     ok, warn, bad = style["low"], style["moderate"], style["high"]
     charts = {}
 
-    # 1. BMI Chart: underweight, normal, overweight, obese
-    bmi_values = [
-        float(p["bmi"])
+    # 1. BMI Pie Chart: patients sorted into BMI classes
+    classes = [
+        bmi_class(float(p["bmi"]))
         for p in patients
         if p.get("bmi") is not None
     ]
 
     fig, ax = _new_chart(style)
 
-    if bmi_values:
-        _histogram(ax, bmi_values, 0.5, BMI_THRESHOLDS,
-                   [warn, ok, warn, bad], style)
-        ax.set_xlabel("BMI (kg/m²)", color=style["muted"], fontsize=9)
+    if classes:
+        class_colors = dict(zip(BMI_CLASSES,
+                                [style["underweight"], ok, warn, bad]))
+        labels = [c for c in BMI_CLASSES if c in classes]  # skip empty ones
+        _pie(ax, labels, [classes.count(c) for c in labels], style,
+             [class_colors[c] for c in labels], donut=False)
     else:
         _no_data(ax, style)
 
@@ -220,14 +273,7 @@ def create_charts(
             blood_types.count(label) for label in labels
         ]
 
-        ax.pie(counts, startangle=90,
-               wedgeprops={"width": 0.38, "edgecolor": style["card"]})
-        ax.axis("off")
-        ax.text(0, 0, f"{len(blood_types)}\npatients", ha="center",
-                va="center", color=style["ink"])
-        ax.legend([f"{label}: {n}" for label, n in zip(labels, counts)],
-                  loc="center left", bbox_to_anchor=(0.95, 0.5),
-                  frameon=False, fontsize=8, labelcolor=style["ink"])
+        _pie(ax, labels, counts, style)
     else:
         _no_data(ax, style)
 
