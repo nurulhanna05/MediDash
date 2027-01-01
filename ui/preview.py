@@ -168,7 +168,7 @@ def chart_images(patients, dpi=160, kinds=None):
     # Flagging a patient changes nothing here, so it needs no redraw.
     source = (tuple(style.values()),
               tuple(tuple(p[f] for f in CHART_FIELDS) for p in patients))
-    wanted = kinds or ["bmi", "bp", "cholesterol", "glucose", "blood_type"]
+    wanted = kinds or ["bmi", "bp", "cholesterol", "glucose", "risk"]
     stale = [kind for kind in wanted
              if _chart_cache.get((kind, dpi), (None,))[0] != source]
     if stale:

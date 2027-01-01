@@ -127,7 +127,7 @@ def dashboard(page, changed=lambda: None, open_profile=lambda p: None):
               ("Blood pressure per patient", "bp"),
               ("Cholesterol distribution", "cholesterol"),
               ("Blood sugar distribution", "glucose"),
-              ("Blood types", "blood_type")]
+              ("Risk levels", "risk")]
     return [
         header,
         ft.ResponsiveRow([

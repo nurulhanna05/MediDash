@@ -114,6 +114,22 @@ def bmi_class(bmi: float) -> str:
     return BMI_CLASSES[sum(bmi >= limit for limit in BMI_THRESHOLDS)]
 
 
+def _percentages(counts: list[int]) -> list[int]:
+    """Whole-number percentages that always add up to exactly 100.
+
+    Rounding each one on its own can give 101% (for example 35 + 39 + 27),
+    so the leftover points go to the slices with the largest remainders.
+    """
+    total = sum(counts)
+    exact = [n * 100 / total for n in counts]
+    whole = [math.floor(x) for x in exact]
+    by_remainder = sorted(range(len(counts)),
+                          key=lambda i: exact[i] - whole[i], reverse=True)
+    for i in by_remainder[:100 - sum(whole)]:
+        whole[i] += 1
+    return whole
+
+
 def _pie(
     ax: Any,
     labels: list[str],
@@ -121,47 +137,54 @@ def _pie(
     style: dict[str, str],
     colors: list[str] | None = None,
     donut: bool = True,
+    centre: tuple[str, str] | None = None,
 ) -> None:
-    """Pie chart with counts in the legend.
+    """Pie chart with counts in the legend, slices clockwise from the top
+    in legend order.
 
-    donut=True cuts out the middle and shows the total there; a full pie
-    shows each slice's percentage on it and the total above the legend.
+    donut=True cuts out the middle and shows centre there as (big line,
+    small line; either may be empty), the number of patients by default. A full pie shows each
+    slice's percentage on it instead.
     """
     total = sum(counts)
+    percents = _percentages(counts)
+    shape = {"startangle": 90, "counterclock": False, "colors": colors}
     if donut:
-        wedges, _ = ax.pie(counts, startangle=90, colors=colors,
+        wedges, _ = ax.pie(counts, **shape,
                            wedgeprops={"width": 0.38,
                                        "edgecolor": style["card"]})
-        ax.text(0, 0, f"{total}\npatients", ha="center", va="center",
-                color=style["ink"])
-        heading = None
+        big, small = centre or (str(total), "patients")
+        if big:
+            ax.text(0, 0.14 if small else 0, big, ha="center", va="center",
+                    fontsize=14, fontweight="bold", color=style["ink"])
+        if small:
+            ax.text(0, -0.2, small, ha="center", va="center", fontsize=7,
+                    linespacing=1.3, color=style["muted"])
     else:
-        wedges, _, _ = ax.pie(
-            counts, startangle=90, colors=colors,
-            wedgeprops={"edgecolor": style["card"]},
-            # Slices under 5% are too thin to hold a label.
-            autopct=lambda pct: f"{pct:.0f}%" if pct >= 5 else "",
-            pctdistance=0.68,
-            textprops={"color": "#FFFFFF", "fontsize": 8,
-                       "fontweight": "bold"})
-        heading = f"{total} patients"
+        wedges, _ = ax.pie(counts, **shape,
+                           wedgeprops={"edgecolor": style["card"]})
+        for wedge, percent in zip(wedges, percents):
+            if percent >= 5:  # thinner slices are too small to hold a label
+                angle = math.radians((wedge.theta1 + wedge.theta2) / 2)
+                ax.text(0.68 * math.cos(angle), 0.68 * math.sin(angle),
+                        f"{percent}%", ha="center", va="center",
+                        color="#FFFFFF", fontsize=8, fontweight="bold")
     ax.axis("off")
     # A figure legend "outside" gets its own space, so it is never cut off.
     legend = ax.figure.legend(
-        wedges, [f"{label}: {n} ({n / total:.0%})"
-                 for label, n in zip(labels, counts)],
-        title=heading, loc="outside right center", frameon=False,
-        fontsize=8, labelcolor=style["ink"])
-    if heading:
-        legend.get_title().set_color(style["ink"])
-        legend.get_title().set_fontsize(9)
+        wedges, [f"{label}: {n} ({percent}%)"
+                 for label, n, percent in zip(labels, counts, percents)],
+        title=f"{total} patients", loc="outside right center",
+        frameon=False, fontsize=8, labelcolor=style["ink"])
+    legend.get_title().set_color(style["ink"])
+    legend.get_title().set_fontsize(9)
 
 
 def create_charts(
     patients: list[dict[str, Any]],
     style: dict[str, str] | None = None,
 ) -> dict[str, Any]:
-    """Create chart figures for BMI, BP, cholesterol, glucose, and blood type.
+    """Create chart figures for BMI, BP, cholesterol, glucose, and risk level.
 
     style: colours to draw with (keys as in DEFAULT_STYLE), for example to
     match a dark theme.
@@ -258,25 +281,24 @@ def create_charts(
 
     charts["glucose"] = fig
 
-    # 5. Blood Type Donut Chart
-    blood_types = [
-        str(p["blood_type"]).strip()
+    # 5. Risk Level Donut Chart: how many patients are at risk
+    levels = [
+        str(p["risk_level"])
         for p in patients
-        if p.get("blood_type")
+        if p.get("risk_level") in ("High", "Moderate", "Low")
     ]
 
     fig, ax = _new_chart(style)
 
-    if blood_types:
-        labels = sorted(set(blood_types))
-        counts = [
-            blood_types.count(label) for label in labels
-        ]
-
-        _pie(ax, labels, counts, style)
+    if levels:
+        labels = ["High risk", "Moderate risk", "Low risk"]
+        counts = [levels.count(level) for level in ("High", "Moderate", "Low")]
+        shown = [i for i, n in enumerate(counts) if n]  # skip empty levels
+        _pie(ax, [labels[i] for i in shown], [counts[i] for i in shown],
+             style, [[bad, warn, ok][i] for i in shown], centre=("", ""))
     else:
         _no_data(ax, style)
 
-    charts["blood_type"] = fig
+    charts["risk"] = fig
 
     return charts
