@@ -91,11 +91,7 @@ def _histogram(
     colors: list[str],
     style: dict[str, str],
 ) -> None:
-    """Bars coloured by the band they fall in, dashed lines at the limits.
-
-    colors has one more entry than limits: below the first limit, between
-    each pair, and above the last one.
-    """
+    """Draw value bands with threshold lines when limits are supplied."""
     low = math.floor(min(values) / width) * width
     high = math.ceil(max(values) / width) * width + width
     edges = [low + i * width for i in range(round((high - low) / width) + 1)]
@@ -112,6 +108,18 @@ def _histogram(
 def bmi_class(bmi: float) -> str:
     """BMI class using the Asian cut-offs in models.py."""
     return BMI_CLASSES[sum(bmi >= limit for limit in BMI_THRESHOLDS)]
+
+
+def _bmi_class_counts(patients: list[dict[str, Any]]) -> dict[str, int]:
+    """Count patient records in each BMI class."""
+    counts = {category: 0 for category in BMI_CLASSES}
+    index = 0
+    while index < len(patients):
+        patient = patients[index]
+        if patient.get("bmi") is not None:
+            counts[bmi_class(float(patient["bmi"]))] += 1
+        index += 1
+    return counts
 
 
 def _percentages(counts: list[int]) -> list[int]:
@@ -184,7 +192,7 @@ def create_charts(
     patients: list[dict[str, Any]],
     style: dict[str, str] | None = None,
 ) -> dict[str, Any]:
-    """Create chart figures for BMI, BP, cholesterol, glucose, and risk level.
+    """Create BMI, blood-pressure, cholesterol, sugar, and risk charts.
 
     style: colours to draw with (keys as in DEFAULT_STYLE), for example to
     match a dark theme.
@@ -193,21 +201,16 @@ def create_charts(
     ok, warn, bad = style["low"], style["moderate"], style["high"]
     charts = {}
 
-    # 1. BMI Pie Chart: patients sorted into BMI classes
-    classes = [
-        bmi_class(float(p["bmi"]))
-        for p in patients
-        if p.get("bmi") is not None
-    ]
-
+    # 1. BMI category distribution
     fig, ax = _new_chart(style)
-
-    if classes:
-        class_colors = dict(zip(BMI_CLASSES,
-                                [style["underweight"], ok, warn, bad]))
-        labels = [c for c in BMI_CLASSES if c in classes]  # skip empty ones
-        _pie(ax, labels, [classes.count(c) for c in labels], style,
-             [class_colors[c] for c in labels], donut=False)
+    bmi_counts = _bmi_class_counts(patients)
+    if sum(bmi_counts.values()):
+        class_colors = [style["underweight"], ok, warn, bad]
+        labels = [category for category in BMI_CLASSES if bmi_counts[category]]
+        colors = [class_colors[BMI_CLASSES.index(category)]
+                  for category in labels]
+        _pie(ax, labels, [bmi_counts[category] for category in labels],
+             style, colors, donut=False)
     else:
         _no_data(ax, style)
 
@@ -245,7 +248,7 @@ def create_charts(
 
     charts["bp"] = fig
 
-    # 3. Cholesterol Chart
+    # 3. Cholesterol distribution
     cholesterol = [
         float(p["cholesterol"])
         for p in patients
@@ -263,7 +266,7 @@ def create_charts(
 
     charts["cholesterol"] = fig
 
-    # 4. Blood Sugar Chart: normal, raised, high
+    # 4. Blood sugar distribution
     glucose = [
         float(p["sugar"])
         for p in patients
@@ -281,7 +284,7 @@ def create_charts(
 
     charts["glucose"] = fig
 
-    # 5. Risk Level Donut Chart: how many patients are at risk
+    # 5. Risk-level distribution
     levels = [
         str(p["risk_level"])
         for p in patients
@@ -293,7 +296,7 @@ def create_charts(
     if levels:
         labels = ["High risk", "Moderate risk", "Low risk"]
         counts = [levels.count(level) for level in ("High", "Moderate", "Low")]
-        shown = [i for i, n in enumerate(counts) if n]  # skip empty levels
+        shown = [i for i, count in enumerate(counts) if count]
         _pie(ax, [labels[i] for i in shown], [counts[i] for i in shown],
              style, [[bad, warn, ok][i] for i in shown], centre=("", ""))
     else:

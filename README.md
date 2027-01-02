@@ -16,12 +16,16 @@ cholesterol and blood type). The app then:
 - shows a **dashboard** of totals and charts for the whole patient group.
 
 It is a screening aid for a university project, not a diagnostic tool.
+It is also a local demonstration app: the SQLite database is not encrypted
+and the app has no user authentication. Use synthetic data only; do not enter
+real patient information.
 
 ## Features
 
 - **Dashboard:** five summary cards (screened patients, needs review, high
   risk %, average BMI, hypertension count), a list of flagged patients, and
-  charts for BMI, blood pressure, cholesterol, blood sugar and blood types.
+  charts for BMI categories, blood pressure by age, cholesterol distribution,
+  blood sugar distribution and risk levels.
   Click a chart to see it larger.
 - **New Patient:** a form that checks every field as you type. Patient IDs
   are assigned automatically. You can also import many patients at once from
@@ -87,8 +91,12 @@ Patient dictionaries use these keys: `patient_id`, `name`, `age`, `gender`,
 
 | Role | Member | Files owned | Report sections |
 | --- | --- | --- | --- |
-| 1. Database & Integration | TBD | `database.py`, `main.py`, `data/sample_patients.csv` | System Design, Architecture, Contributions |
-| 2. User Interface (Flet) | TBD | `ui/` | Dashboard UI & Screenshots |
-| 3. Statistics & Charts | TBD | `charts.py` | Data Visualization & Results |
-| 4. Patient Logic & Testing | TBD | `models.py`, `tests/test_logic.py` | Testing Table (TC-01 to TC-08), OOP/Logic |
+| 1. Database & Integration | Hanna | `database.py`, `main.py`, `ui/preview.py`, `ui/excel_import.py`, `data/` | System Design, Integration, CSV Import, Bug Fixing, Contributions |
+| 2. User Interface (Flet) | Tasha | `ui/app.py`, `ui/new_patient.py`, `ui/records.py`, `ui/dashboard.py`, `ui/components.py`, `ui/theme.py` | UI, Dashboard Screenshots |
+| 3. Statistics & Charts | Amna | `charts.py` | KPI Calculations, Charts, Results Discussion |
+| 4. Patient Logic & Testing | Shahz | `models.py`, `ui/validation.py`, `tests/` | Patient Logic, Testing Table, Syllabus/OOP |
+
+The implementation uses Flet's event-driven form validation rather than
+blocking console input loops. BMI-category counts are aggregated with a
+`while` loop before the dashboard pie chart is drawn.
 
